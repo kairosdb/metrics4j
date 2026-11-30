@@ -35,7 +35,7 @@
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<revision>1.0.7-SNAPSHOT</revision>
+		<revision>1.0.7</revision>
 		<slf4j-version>2.0.12</slf4j-version>
 		<junit-version>5.14.5</junit-version>
 	</properties>
