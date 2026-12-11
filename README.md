@@ -571,6 +571,41 @@ property called `report-unit` that lets you override the time unit to report val
 in for the specific collector.  Check the description for each collector below to
 find what attributes can be set as props.
 
+###### Collector Lifetime Props
+Every unique combination of tags on a source gets its own collector instance.  If
+your tags have a high cardinality (ie. request id, user id) collectors can pile up
+in memory long after the tag value is no longer used.  The following props control
+when unused collectors are removed.  Collectors that are removed are automatically
+recreated if the source is used again.  Values are 
+[hocon durations](https://github.com/lightbend/config/blob/master/HOCON.md#duration-format),
+ie. `30s`, `10m` or `1h`.  A number without a unit is milliseconds.  Values must be
+greater than zero, invalid values are logged and the default is used.
+
+* _collector-report-ttl:_ (default `10m`) A collector that has neither reported a value
+nor been used for longer than this is removed.  This works for collectors that stop reporting when
+they have no data, but some collectors keep reporting the same value forever (ie.
+`LongCounter` with `report-zero: true`) and are never removed by this setting.
+* _collector-ttl:_ (default none) A collector that has not been used by the application
+(ie. no data has been put into it) for longer than this is removed, even if it is still
+reporting values.  Use this for collectors that keep reporting after they are no longer
+used.
+
+```hocon
+sources: {
+  foo.MyClass.myMethod: {
+    _prop: {
+      collector-report-ttl: 5m
+      collector-ttl: 1h
+    }
+  }
+}
+```
+
+Note: If your code holds on to a collector reference instead of calling the source 
+method each time, data put into the collector after it has been removed is lost. 
+These props apply to collectors created from source interfaces, sources added using
+`MetricSourceManager.addSource` are not removed and must be removed with `removeSource`.
+
 ##### Getting available sources
 
 You may have just downloaded a project and are unsure what sources are available
@@ -733,7 +768,9 @@ triggers: {
 * _host-url:_ (**http://localhost**) Url endpoint for sending http metrics to kairosdb
 * _telnet-host:_ (**null**) Telnet host to send metrics to kairosdb
 * _telnet-port:_ (**4242**) Telnet port
-* _ttl:_ (**0s**) Optional ttl.  Can be specified like so "60s" or "24h", this can also be set as a prop in the source for specific metrics
+* _ttl:_ (**0s**) Optional ttl.  Can be specified like so "60s" or "24h", this can also be set as a `ttl` prop in the source for specific metrics.
+  When set as a prop the value is a hocon duration ("60s", "24h") or a plain number of seconds.
+  Negative or sub-second values are logged as invalid and the sink ttl is used instead.
 
 External sink for sending data to KairosDB.  Metrics can be sent either via http or telnet
 by specifying the appropriate configurations.

@@ -1,6 +1,5 @@
 package org.kairosdb.metrics4j.internal;
 
-import lombok.ToString;
 import org.kairosdb.metrics4j.collectors.MetricCollector;
 
 import java.util.ArrayList;
@@ -8,7 +7,6 @@ import java.util.List;
 
 import static org.kairosdb.metrics4j.configuration.MetricConfig.PATH_SPLITTER_REGEX;
 
-@ToString
 public class CustomArgKey implements ArgKey
 {
 	private final MetricCollector m_collector;
@@ -52,5 +50,11 @@ public class CustomArgKey implements ArgKey
 	@Override
 	public String getSimpleClassName() {
 		return m_simpleClassName;
+	}
+
+	@Override
+	public String toString()
+	{
+		return m_className;
 	}
 }

@@ -305,7 +305,8 @@ public class MetricConfig
 					else if (internalProp.equals("_tags"))
 					{
 						String key = path[i+1];
-						String value = (String) entry.getValue().unwrapped();
+						//Unquoted numbers and booleans unwrap as Number/Boolean
+						String value = String.valueOf(entry.getValue().unwrapped());
 
 						List<String> pathList = createList(path, i - 1);
 						Map<String, String> pathTags = m_mappedTags.computeIfAbsent(pathList, (k) -> new HashMap<>());
@@ -314,7 +315,7 @@ public class MetricConfig
 					else if (internalProp.equals("_prop"))
 					{
 						String key = path[i+1];
-						String value = (String) entry.getValue().unwrapped();
+						String value = String.valueOf(entry.getValue().unwrapped());
 
 						List<String> pathList = createList(path, i - 1);
 						Map<String, String> pathProps = m_mappedProps.computeIfAbsent(pathList, (k) -> new HashMap<>());
