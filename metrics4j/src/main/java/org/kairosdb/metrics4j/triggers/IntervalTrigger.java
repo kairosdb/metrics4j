@@ -1,6 +1,5 @@
 package org.kairosdb.metrics4j.triggers;
 
-import lombok.Getter;
 import lombok.Setter;
 import org.kairosdb.metrics4j.MetricsContext;
 import org.slf4j.Logger;
@@ -55,7 +54,7 @@ public class IntervalTrigger implements Trigger, Runnable
 		}
 		catch (Throwable e)
 		{
-			log.error("Error while trying to send metrics", e);
+			log.error("Error while trying to send metrics: {}", e.getMessage());
 		}
 	}
 }

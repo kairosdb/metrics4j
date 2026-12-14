@@ -17,3 +17,8 @@ lib/ivy/test/*
 .DS_Store
 myivysettings.xml
 tablesaw.properties
+.flattened-pom.xml
+dependency-reduced-pom.xml
+*.versionsBackup
+hs_err_pid*.log
+dump_sources.xml

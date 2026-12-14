@@ -16,6 +16,7 @@ import org.kairosdb.metrics4j.reporting.LongValue;
 import org.kairosdb.metrics4j.reporting.MetricValue;
 import org.kairosdb.metrics4j.reporting.StringValue;
 import org.kairosdb.metrics4j.sinks.MetricSink;
+import org.kairosdb.metrics4j.util.DurationParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,12 +25,19 @@ import java.io.IOException;
 import java.net.MalformedURLException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 public class KairosSink implements MetricSink, Closeable
 {
 	private Logger logger = LoggerFactory.getLogger(KairosSink.class);
 	private static final Formatter DEFAULT_FORMATTER = new DefaultFormatter();
+	private static final String TTL_PROPERTY = "ttl";
+	private static final Pattern PLAIN_NUMBER = Pattern.compile("\\d+");
+	private static final long INVALID_TTL = -1;
 	private Client m_client;
+	private final Map<String, Long> m_ttlCache = new ConcurrentHashMap<>();
 
 	@Setter
 	private String hostUrl = "http://localhost";
@@ -51,12 +59,7 @@ public class KairosSink implements MetricSink, Closeable
 		logger.debug("Reporting {} metrics", metrics.size());
 		for (FormattedMetric metric : metrics)
 		{
-			String metricTtl = metric.getProps().get("ttl");
-			long timeout = 0;
-			if (metricTtl != null)
-				timeout = Long.valueOf(metricTtl);
-			else
-				timeout = ttl.getSeconds();
+			long timeout = getTtlSeconds(metric.getProps().get(TTL_PROPERTY));
 
 			logger.debug("Reporting {} samples for metrics {}", metric.getSamples().size(), metric);
 			for (FormattedMetric.Sample sample : metric.getSamples())
@@ -79,6 +82,55 @@ public class KairosSink implements MetricSink, Closeable
 		}
 
 		m_client.pushMetrics(builder);
+	}
+
+	/**
+	 Resolves the ttl prop set on a metric source.  A plain number is seconds
+	 (original behavior), otherwise the value is a hocon duration (ie 60s, 24h).
+	 @param metricTtl ttl prop value, may be null
+	 @return ttl in seconds, falls back to the sink ttl if not set or invalid
+	 */
+	long getTtlSeconds(String metricTtl)
+	{
+		if (metricTtl == null)
+			return ttl.getSeconds();
+
+		long seconds = m_ttlCache.computeIfAbsent(metricTtl, this::parseTtlSeconds);
+		return (seconds != INVALID_TTL) ? seconds : ttl.getSeconds();
+	}
+
+	/**
+	 @return ttl in seconds or INVALID_TTL.  Invalid values are cached as INVALID_TTL
+	 so the error is only logged once and the fallback uses the current sink ttl.
+	 */
+	private long parseTtlSeconds(String value)
+	{
+		String trimmed = value.trim();
+
+		Duration duration;
+		try
+		{
+			if (PLAIN_NUMBER.matcher(trimmed).matches())
+				return Long.parseLong(trimmed);
+
+			duration = DurationParser.parse(trimmed);
+		}
+		catch (IllegalArgumentException e)  //includes NumberFormatException on overflow
+		{
+			logger.error("Invalid {} prop '{}', using sink ttl of {}", TTL_PROPERTY, value, ttl);
+			return INVALID_TTL;
+		}
+
+		//Negative values or sub second values (ie "1.5" is parsed as 1.5ms) would
+		//silently become a ttl of 0 (no ttl) or worse
+		if (duration.isNegative() || (!duration.isZero() && duration.getSeconds() == 0))
+		{
+			logger.error("Invalid {} prop '{}', must be zero or at least one second, using sink ttl of {}",
+					TTL_PROPERTY, value, ttl);
+			return INVALID_TTL;
+		}
+
+		return duration.getSeconds();
 	}
 
 	@Override

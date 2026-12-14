@@ -17,3 +17,77 @@
 	- Collectors that have not reported anything in 10 min will be removed.
 		This is to save memory, they will be autmatically recreated if needed again.
 	- KairosSink you can specify the ttl as a context property in sources
+
+
+1.0.0:
+	- Added OpenTelemetry sink plugin (OtelSink).
+	- Collectors add more context data (ie. metric type) to reported metrics.
+	- Slf4JMetricSink now includes tags in the output.
+	- Config dump uses concurrent maps to make it thread safe.
+	- Added debug messages for formatters.
+	- Fixed TimestampCounter documentation.
+	- Requires Java 11, updated dependencies.
+
+
+1.0.1:
+	- Fixed JMXReporter not setting the metric type context needed by the OtelSink.
+	- Updated OtelSink documentation.
+	- Cleaned up poms and unified versions across modules.
+
+
+1.0.2:
+	- Fixed TextSocketSink (Telnet, Graphite, StatsD) to reconnect after socket failures.
+	- Fixed shutdown bug when using metrics4j in unit tests.
+
+
+1.0.3:
+	- Added logback plugin that reports a count of log entries for each log level.
+	- Added simpleClassName option for the template formatter.
+	- Added shutdown hook to flush metrics on shutdown.
+	- Fixed metric name lookup to search the config tree.
+	- Fixed configs with spaces in the path not being parsed correctly.
+	- Updated kairosdb client version.
+
+
+1.0.4:
+	- KairosSink and TelnetSink support string values.
+	- Added escaping for string values.
+	- Added toString and additional logging for sinks.
+	- Fixed setting _disabled from an environment variable.
+	- Added assembly for logback plugin.
+
+
+1.0.5:
+	- Added MetricSourceManager.record and verify methods for verifying metrics in unit tests.
+	- TextSocketSink catches all exceptions when sending so it can recover.
+
+
+1.0.6:
+	- Added MetricSourceManager.resetCollectors to reset collectors after unit tests.
+	- Fixed null pointer in verify for unit tests.
+	- Updated pom for new sonatype upload.
+
+
+1.0.7:
+	- Added getFormattersForKey and getSinksForKey methods to MetricsContext.
+	- Fixed some collectors (LastTime, SimpleStats, SimpleTimerMetric, StringReporter,
+		TimeDelta) not cloning all context properties.
+	- Updated dependencies and maven plugins.
+
+
+1.0.8:
+	- Added collector-report-ttl source prop to configure how long a collector can go
+		without reporting or being used before it is removed (default 10m).
+	- Added collector-ttl source prop to remove collectors that have not been used
+		for the given time, even if they are still reporting a value (ie. LongCounter
+		with report-zero: true).  Useful for high cardinality tags.
+	- Fixed race where a collector could be removed after the application retrieved
+		it but before data was put into it, losing the data.
+	- Collector ttl props are hocon durations (ie. 30s, 10m, 1h).  Zero, negative
+		or invalid values are logged and the default is used.
+	- Added DurationParser utility so plugins can parse hocon durations.
+	- Unquoted numbers and booleans in _prop and _tags no longer fail config parsing.
+	- KairosSink ttl source prop accepts hocon durations (ie. 60s, 24h) as well as
+		a plain number of seconds.  Negative, sub-second or invalid values are logged
+		and the sink ttl is used.
+	- Improved toString on source keys for clearer log messages.

@@ -1,18 +1,15 @@
 package org.kairosdb.metrics4j.internal;
 
 import org.kairosdb.metrics4j.collectors.MetricCollector;
-import org.kairosdb.metrics4j.reporting.MetricReporter;
-import org.kairosdb.metrics4j.reporting.MetricValue;
-import org.kairosdb.metrics4j.reporting.ReportedMetric;
 
 import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/*
+This class is used for adding sources via the MetricsSourceManager and not
+dynamically using the interfaces.  The tags are defined in the addSource call.
+ */
 public class StaticCollectorCollection extends MetricsGatherer implements CollectorCollection
 {
 	private final Map<TagKey, AgedMetricCollector> m_collectors;
@@ -21,6 +18,7 @@ public class StaticCollectorCollection extends MetricsGatherer implements Collec
 
 	public StaticCollectorCollection(ArgKey argKey, Map<String, String> contextProperties)
 	{
+		super(argKey, contextProperties);
 		m_argKey = argKey;
 		m_contextProperties = contextProperties;
 		m_collectors = new ConcurrentHashMap<>();
@@ -70,7 +68,7 @@ public class StaticCollectorCollection extends MetricsGatherer implements Collec
 		}
 
 		@Override
-		public Duration getAge()
+		public Duration getLastReportedAge()
 		{
 			return Duration.ZERO;
 		}

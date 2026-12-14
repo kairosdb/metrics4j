@@ -24,6 +24,16 @@ public class MetricsGathererTest
 	{
 		private Map<TagKey, AgedMetricCollector> m_collectors = new HashMap<>();
 
+		public TestMetricsGatherer()
+		{
+			this(Collections.emptyMap());
+		}
+
+		public TestMetricsGatherer(Map<String, String> contextProperties)
+		{
+			super(null, contextProperties);
+		}
+
 		public void addCollector(TagKey tagKey, AgedMetricCollector collector)
 		{
 			m_collectors.put(tagKey, collector);
@@ -106,7 +116,7 @@ public class MetricsGathererTest
 		}
 
 		@Override
-		public Duration getAge()
+		public Duration getLastReportedAge()
 		{
 			return m_age;
 		}
@@ -119,7 +129,8 @@ public class MetricsGathererTest
 		TestMetricsGatherer tmg = new TestMetricsGatherer();
 
 		MetricsGatherer.AgedMetricCollector metricCollector = mock(MetricsGatherer.AgedMetricCollector.class);
-		when(metricCollector.getAge()).thenReturn(Duration.ofMinutes(11));
+		when(metricCollector.getLastReportedAge()).thenReturn(Duration.ofMinutes(11));
+		when(metricCollector.getLastUsedAge()).thenReturn(Duration.ofMinutes(11));
 		when(metricCollector.getMetricCollector()).thenReturn(new TestCollector(false));
 
 		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value1").build(),
@@ -128,7 +139,7 @@ public class MetricsGathererTest
 		tmg.gatherMetrics(Instant.now());
 
 		assertThat(tmg.getCollectors()).isEmpty();
-		verify(metricCollector, never()).updateLastUsed();
+		verify(metricCollector, never()).updateLastReported();
 	}
 
 	@Test
@@ -136,7 +147,8 @@ public class MetricsGathererTest
 	{
 		TestMetricsGatherer tmg = new TestMetricsGatherer();
 		MetricsGatherer.AgedMetricCollector metricCollector = mock(MetricsGatherer.AgedMetricCollector.class);
-		when(metricCollector.getAge()).thenReturn(Duration.ofMinutes(11));
+		when(metricCollector.getLastReportedAge()).thenReturn(Duration.ofMinutes(11));
+		when(metricCollector.getLastUsedAge()).thenReturn(Duration.ofMinutes(11));
 		when(metricCollector.getMetricCollector()).thenReturn(new TestCollector(true));
 
 		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value1").build(),
@@ -145,7 +157,7 @@ public class MetricsGathererTest
 		tmg.gatherMetrics(Instant.now());
 
 		assertThat(tmg.getCollectors().size()).isEqualTo(1);
-		verify(metricCollector).updateLastUsed();
+		verify(metricCollector).updateLastReported();
 	}
 
 	@Test
@@ -153,7 +165,8 @@ public class MetricsGathererTest
 	{
 		TestMetricsGatherer tmg = new TestMetricsGatherer();
 		MetricsGatherer.AgedMetricCollector metricCollector = mock(MetricsGatherer.AgedMetricCollector.class);
-		when(metricCollector.getAge()).thenReturn(Duration.ofMinutes(1));
+		when(metricCollector.getLastReportedAge()).thenReturn(Duration.ofMinutes(1));
+		when(metricCollector.getLastUsedAge()).thenReturn(Duration.ofMinutes(1));
 		when(metricCollector.getMetricCollector()).thenReturn(new TestCollector(false));
 
 		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value1").build(),
@@ -162,6 +175,95 @@ public class MetricsGathererTest
 		tmg.gatherMetrics(Instant.now());
 
 		assertThat(tmg.getCollectors().size()).isEqualTo(1);
-		verify(metricCollector, never()).updateLastUsed();
+		verify(metricCollector, never()).updateLastReported();
+	}
+
+	private MetricsGatherer.AgedMetricCollector notReportingCollector(Duration lastReportedAge)
+	{
+		return notReportingCollector(lastReportedAge, lastReportedAge);
+	}
+
+	private MetricsGatherer.AgedMetricCollector notReportingCollector(Duration lastReportedAge, Duration lastUsedAge)
+	{
+		MetricsGatherer.AgedMetricCollector metricCollector = mock(MetricsGatherer.AgedMetricCollector.class);
+		when(metricCollector.getLastReportedAge()).thenReturn(lastReportedAge);
+		when(metricCollector.getLastUsedAge()).thenReturn(lastUsedAge);
+		when(metricCollector.getMetricCollector()).thenReturn(new TestCollector(false));
+		return metricCollector;
+	}
+
+	@Test
+	public void testNotReportingButRecentlyUsed_kept()
+	{
+		//Application retrieved the collector but has not put data in it yet
+		TestMetricsGatherer tmg = new TestMetricsGatherer();
+		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value1").build(),
+				notReportingCollector(Duration.ofMinutes(11), Duration.ofSeconds(1)));
+
+		tmg.gatherMetrics(Instant.now());
+
+		assertThat(tmg.getCollectors().size()).isEqualTo(1);
+	}
+
+	@Test
+	public void testZeroReportTtl_usesDefault()
+	{
+		TestMetricsGatherer tmg = new TestMetricsGatherer(Collections.singletonMap(MetricsGatherer.COLLECTOR_REPORT_TTL, "0s"));
+		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value1").build(),
+				notReportingCollector(Duration.ofMinutes(9)));
+
+		tmg.gatherMetrics(Instant.now());
+
+		assertThat(tmg.getCollectors().size()).isEqualTo(1);
+	}
+
+	@Test
+	public void testNegativeReportTtl_usesDefault()
+	{
+		TestMetricsGatherer tmg = new TestMetricsGatherer(Collections.singletonMap(MetricsGatherer.COLLECTOR_REPORT_TTL, "-5m"));
+		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value1").build(),
+				notReportingCollector(Duration.ofMinutes(9)));
+
+		tmg.gatherMetrics(Instant.now());
+
+		assertThat(tmg.getCollectors().size()).isEqualTo(1);
+	}
+
+	@Test
+	public void testCustomReportTtl_removed()
+	{
+		TestMetricsGatherer tmg = new TestMetricsGatherer(Collections.singletonMap(MetricsGatherer.COLLECTOR_REPORT_TTL, "60s"));
+		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value1").build(),
+				notReportingCollector(Duration.ofMinutes(2)));
+
+		tmg.gatherMetrics(Instant.now());
+
+		assertThat(tmg.getCollectors()).isEmpty();
+	}
+
+	@Test
+	public void testCustomReportTtl_kept()
+	{
+		TestMetricsGatherer tmg = new TestMetricsGatherer(Collections.singletonMap(MetricsGatherer.COLLECTOR_REPORT_TTL, "1 hour"));
+		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value1").build(),
+				notReportingCollector(Duration.ofMinutes(30)));
+
+		tmg.gatherMetrics(Instant.now());
+
+		assertThat(tmg.getCollectors().size()).isEqualTo(1);
+	}
+
+	@Test
+	public void testInvalidReportTtl_usesDefault()
+	{
+		TestMetricsGatherer tmg = new TestMetricsGatherer(Collections.singletonMap(MetricsGatherer.COLLECTOR_REPORT_TTL, "ten minutes"));
+		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value1").build(),
+				notReportingCollector(Duration.ofMinutes(9)));
+		tmg.addCollector(TagKey.newBuilder().addTag("tag1", "value2").build(),
+				notReportingCollector(Duration.ofMinutes(11)));
+
+		tmg.gatherMetrics(Instant.now());
+
+		assertThat(tmg.getCollectors()).containsOnlyKeys(TagKey.newBuilder().addTag("tag1", "value1").build());
 	}
 }

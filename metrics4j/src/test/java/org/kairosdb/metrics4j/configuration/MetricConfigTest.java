@@ -196,5 +196,20 @@ class MetricConfigTest
 		assertThat(metricConfig.isDisabled(key)).isEqualTo(false);
 	}
 
+	@Test
+	public void testNumericPropsAndTags()
+	{
+		MetricConfig metricConfig = MetricConfig.parseConfig("test_numeric_props.conf", "Not_there");
+
+		ArgKey key = new LambdaArgKey("org.kairosdb.MyClass", "myMethod");
+
+		assertThat(metricConfig.getPropsForKey(key))
+				.containsEntry("collector-ttl", "600")
+				.containsEntry("enabled", "true")
+				.containsEntry("ratio", "1.5")
+				.containsEntry("report-ttl", "5m");
+		assertThat(metricConfig.getTagsForKey(key)).containsEntry("port", "8080");
+	}
+
 
 }
